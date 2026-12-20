@@ -1,0 +1,57 @@
+package com.example.kafka.config;
+
+import com.example.kafka.model.Commande;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.serialization.StringDeserializer;
+import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.*;
+import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
+
+@Configuration
+public class KafkaConfig {
+
+    @Bean
+    public NewTopic commandesTopic() {
+        return TopicBuilder.name("commandes").partitions(3).replicas(1).build();
+    }
+
+    @Bean
+    public ProducerFactory<String, Commande> producerFactory(KafkaProperties properties) {
+        // Récupère TOUTE la config producer de application.yml !
+        return new DefaultKafkaProducerFactory<>(properties.buildProducerProperties());
+    }
+
+    @Bean
+    public KafkaTemplate<String, Commande> kafkaTemplate(ProducerFactory<String, Commande> pf) {
+        return new KafkaTemplate<>(pf);
+    }
+
+    @Bean
+    public ConsumerFactory<String, Commande> consumerFactory(KafkaProperties properties) {
+        JacksonJsonDeserializer<Commande> deserializer = new JacksonJsonDeserializer<>(Commande.class);
+        deserializer.addTrustedPackages("*");
+        deserializer.setUseTypeHeaders(false);
+
+        // Récupère TOUTE la config consumer de application.yml (group-id, auto-offset-reset, etc.) !
+        return new DefaultKafkaConsumerFactory<>(
+                properties.buildConsumerProperties(),
+                new StringDeserializer(),
+                deserializer
+        );
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, Commande> kafkaListenerContainerFactory(
+            ConsumerFactory<String, Commande> cf) {
+        ConcurrentKafkaListenerContainerFactory<String, Commande> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(cf);
+        return factory;
+    }
+}
+
+
